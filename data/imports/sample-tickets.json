@@ -1,0 +1,122 @@
+[
+  {
+    "id": "T-1001",
+    "subject": "Can't reset my password",
+    "body": "I click the reset link but it says expired. Tried 3 times.",
+    "category": "account-management",
+    "resolution": "Cleared browser cache and cookies, then the reset link worked. The cached session token was interfering with the reset flow. Advised customer to always clear cache before using password reset links.",
+    "resolved_at": "2026-03-15T10:30:00Z",
+    "tags": ["password", "login", "cache"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1002",
+    "subject": "Payment failed but I was charged",
+    "body": "My credit card shows a charge of $49.99 but the app says payment failed and my account is still on free tier.",
+    "category": "billing",
+    "resolution": "The payment gateway had a timeout. The charge was captured but the webhook failed to update the account. Manually synced the payment status and upgraded the account. Issued a confirmation email. Added monitoring alert for webhook failures.",
+    "resolved_at": "2026-03-16T14:20:00Z",
+    "tags": ["billing", "payment", "webhook"],
+    "priority": "high"
+  },
+  {
+    "id": "T-1003",
+    "subject": "API returns 401 after rotating keys",
+    "body": "I rotated my API keys in the dashboard but now all my requests return 401 Unauthorized. The new key is definitely in my .env file.",
+    "category": "technical-issues",
+    "resolution": "After key rotation, there is a 60-second propagation delay. Customer was making requests immediately after rotation. Advised waiting 60 seconds. Also confirmed they needed to restart their server to pick up the new .env values.",
+    "resolved_at": "2026-03-17T09:00:00Z",
+    "tags": ["api", "authentication", "keys"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1004",
+    "subject": "Password reset link expired before I could use it",
+    "body": "The reset link expires too quickly. I checked my email right away but it already says the link has expired.",
+    "category": "account-management",
+    "resolution": "Investigated link generation. Reset links expire after 15 minutes. Customer checked email on mobile which has timezone sync issues — the link was actually 18 minutes old. Sent a new link and advised to use the link immediately. Escalated request to extend expiry to 30 minutes.",
+    "resolved_at": "2026-03-18T11:00:00Z",
+    "tags": ["password", "login", "expiry"],
+    "priority": "low"
+  },
+  {
+    "id": "T-1005",
+    "subject": "Forgot my password and not getting reset email",
+    "body": "I requested a password reset but never got the email. Checked spam folder already.",
+    "category": "account-management",
+    "resolution": "Email was being blocked by the customer's corporate email filter (Microsoft Defender). Added our sending domain to their allowlist. Resent the reset email and confirmed delivery. Suggested adding noreply@app.example.com to contacts to prevent future filtering.",
+    "resolved_at": "2026-03-19T15:45:00Z",
+    "tags": ["password", "email", "spam-filter"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1006",
+    "subject": "Account locked after too many failed logins",
+    "body": "I tried logging in several times with the wrong password and now it says my account is locked.",
+    "category": "account-management",
+    "resolution": "Account was locked after 5 failed attempts (security policy). Unlocked the account via admin panel and sent a password reset email. Explained the lockout policy and advised using the password manager. Account lockout releases automatically after 30 minutes if they prefer to wait.",
+    "resolved_at": "2026-03-20T08:30:00Z",
+    "tags": ["password", "account-locked", "login", "security"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1007",
+    "subject": "Subscription not upgrading after payment",
+    "body": "Paid for the Pro plan but dashboard still shows Free. Payment went through on my bank statement.",
+    "category": "billing",
+    "resolution": "Same webhook failure pattern as T-1002. Payment captured but webhook failed due to our payment processor timeout. Manually triggered the upgrade webhook and confirmed Pro features are now active. Will investigate recurring webhook timeout issue with engineering.",
+    "resolved_at": "2026-03-20T16:00:00Z",
+    "tags": ["billing", "subscription", "upgrade", "webhook"],
+    "priority": "high"
+  },
+  {
+    "id": "T-1008",
+    "subject": "API rate limit error even though I'm below my quota",
+    "body": "I'm getting 429 errors but my dashboard shows I've only used 30% of my monthly quota.",
+    "category": "technical-issues",
+    "resolution": "Investigated API logs. Customer was hitting the per-minute rate limit (100 req/min), not the monthly quota. They were bursting requests in batches. Advised implementing exponential backoff and request queuing. Shared code sample for rate-limit-aware client. Documentation needed on distinction between rate limits vs quotas.",
+    "resolved_at": "2026-03-21T10:15:00Z",
+    "tags": ["api", "rate-limit", "429"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1009",
+    "subject": "Can't log in with my password — says it's wrong but I haven't changed it",
+    "body": "I'm 100% sure my password is correct but it keeps saying invalid password. I've never changed it.",
+    "category": "account-management",
+    "resolution": "Customer had two accounts with the same email on different subdomains — they were logging into the wrong one. Merged the accounts after verification and reset the password for the combined account. Common issue with organizations that have multiple team workspaces.",
+    "resolved_at": "2026-03-22T09:00:00Z",
+    "tags": ["password", "login", "multiple-accounts"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1010",
+    "subject": "API key not working after I created a new one",
+    "body": "I deleted my old API key and created a new one. The new key returns 401 on all requests.",
+    "category": "technical-issues",
+    "resolution": "Same propagation delay issue as T-1003. New API key was created but customer made API calls within 30 seconds. Also noticed the customer was using the key ID instead of the key secret in their Authorization header. Corrected header format and confirmed key works after propagation delay.",
+    "resolved_at": "2026-03-22T14:30:00Z",
+    "tags": ["api", "authentication", "401", "keys"],
+    "priority": "medium"
+  },
+  {
+    "id": "T-1011",
+    "subject": "Charged twice for the same month",
+    "body": "I see two charges of $49.99 from you on my credit card statement for the same month.",
+    "category": "billing",
+    "resolution": "Customer switched payment methods mid-cycle. The old payment method charged successfully but the customer then updated their card and the system triggered a re-charge. Issued a full refund for the duplicate charge. Engineering fix deployed to prevent re-charge on card update within billing cycle.",
+    "resolved_at": "2026-03-23T11:00:00Z",
+    "tags": ["billing", "duplicate-charge", "refund"],
+    "priority": "high"
+  },
+  {
+    "id": "T-1012",
+    "subject": "Getting 403 Forbidden on API endpoint that used to work",
+    "body": "My integration was working fine for months and suddenly started getting 403 on the /exports endpoint.",
+    "category": "technical-issues",
+    "resolution": "Customer's API key was created before we introduced endpoint-level scopes. After a permissions migration, existing keys defaulted to read-only scope. Customer needed to regenerate their key and select the 'exports' scope. Updated migration script to preserve existing permissions for keys older than 90 days.",
+    "resolved_at": "2026-03-24T13:45:00Z",
+    "tags": ["api", "403", "permissions", "scopes"],
+    "priority": "high"
+  }
+]

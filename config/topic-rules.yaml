@@ -1,0 +1,54 @@
+# Known topic aliases — tickets with these terms should cluster together
+aliases:
+  password-reset:
+    - "forgot password"
+    - "can't log in"
+    - "reset my password"
+    - "locked out"
+    - "password expired"
+    - "account locked"
+  billing-issues:
+    - "charge"
+    - "invoice"
+    - "payment failed"
+    - "refund"
+    - "subscription"
+    - "credit card"
+    - "billing"
+    - "upgrade"
+    - "downgrade"
+  api-errors:
+    - "401"
+    - "403"
+    - "rate limit"
+    - "API key"
+    - "authentication failed"
+    - "unauthorized"
+    - "forbidden"
+    - "token expired"
+  data-export:
+    - "export"
+    - "download data"
+    - "CSV"
+    - "backup"
+    - "data portability"
+  integration-setup:
+    - "webhook"
+    - "integration"
+    - "connect"
+    - "OAuth"
+    - "third-party"
+    - "Zapier"
+    - "Slack"
+
+# Clusters to always keep separate (never merge regardless of size)
+no_merge:
+  - billing-issues
+  - security-incidents
+  - data-export
+  - api-errors
+
+# Topics to always create an article for if they appear, regardless of min_cluster_size
+always_create:
+  - security-incidents
+  - data-loss

@@ -1,0 +1,227 @@
+phases:
+  # ── generate-articles workflow ──────────────────────────────────────────────
+
+  ingest-tickets:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/ingest-tickets.sh"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  cluster-topics:
+    mode: agent
+    agent: topic-clusterer
+    directive: |
+      Read all tickets from data/ticket-store.json (may contain thousands of entries).
+      Read config/topic-rules.yaml for alias and no-merge rules.
+
+      Cluster tickets by semantic topic similarity using your sequential-thinking server
+      to reason through the grouping strategy before executing. Consider the subject, body,
+      resolution, and tags together — not just keywords.
+
+      Requirements:
+      - Minimum cluster size: 5 tickets (from config/kb-config.yaml) unless security/billing topic
+      - Merge smaller clusters into the semantically closest larger cluster
+      - Each cluster must have: id, topic, ticket_count, ticket_ids, common_resolutions,
+        recurring_questions, representative_tickets (top 3 by resolution detail), severity_distribution
+      - cluster_id format: "cluster-{zero-padded-number}" e.g., cluster-001
+
+      Write complete output to data/clusters.json (replace existing).
+      Include "clustered_at" timestamp (ISO8601).
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  analyze-gaps:
+    mode: agent
+    agent: gap-analyzer
+    directive: |
+      Read data/clusters.json and kb/index.json.
+      Read config/kb-config.yaml for staleness_threshold_days and max_articles_per_run.
+
+      For each cluster:
+      1. Search kb/index.json for articles covering that topic (match by topic name and tags)
+      2. Classify coverage: missing / stale / covered
+      3. Compute gap_severity = ticket_count × recency_weight × gap_multiplier
+
+      Rank all gaps by gap_severity descending.
+      Write top max_articles_per_run gaps to data/gap-analysis.json.
+
+      Output decision:
+      - "gaps-found" if any gaps with severity > 0 exist
+      - "no-gaps" if all high-traffic topics are covered and current
+
+      Required decision fields: verdict, gap_count, top_topic, reasoning
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, gap_count, top_topic, reasoning]
+
+  draft-articles:
+    mode: agent
+    agent: article-drafter
+    directive: |
+      First, check data/reviews/ for any JSON files with verdict "revise".
+
+      REVISION MODE (if revise reviews exist):
+      For each article with verdict "revise" in data/reviews/:
+      1. Read the current draft from data/drafts/{cluster_id}.md
+      2. Read the review feedback from data/reviews/{cluster_id}.json
+      3. Apply every suggestion from the "suggestions" list precisely
+      4. Fix every issue from the "issues" list — be specific and surgical
+      5. Re-read the source cluster from data/clusters.json to verify factual corrections
+      6. Overwrite data/drafts/{cluster_id}.md with the revised article
+      7. Update data/drafts/{cluster_id}.json: increment revision_count (default 0), set revised_at
+      Focus only on the flagged issues — do not rewrite sections that were not flagged.
+
+      INITIAL DRAFT MODE (if no revise reviews exist):
+      Read data/gap-analysis.json to get the list of gaps to address (already limited to top N).
+      For each gap in the list:
+      1. Read the cluster details from data/clusters.json (match by cluster_id)
+      2. Draft a complete KB article following config/article-template.yaml structure
+      3. Save draft markdown to data/drafts/{cluster_id}.md
+      4. Save draft metadata to data/drafts/{cluster_id}.json with fields:
+         { cluster_id, topic, category, tags, source_ticket_count, gap_severity,
+           created_at, revision_count: 0 }
+
+      In both modes:
+      - Check kb/index.json when writing Related Articles — only link to articles that exist
+      - Never invent resolutions not found in the ticket data
+      - Write all articles before finishing — do not stop after the first one
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  review-articles:
+    mode: agent
+    agent: article-reviewer
+    directive: |
+      List all draft articles in data/drafts/ (look for *.md files).
+      For each draft article:
+      1. Read the markdown from data/drafts/{cluster_id}.md
+      2. Read the source cluster from data/clusters.json (match cluster_id from the metadata file)
+      3. Read the metadata from data/drafts/{cluster_id}.json
+      4. Use sequential-thinking to work through the 6-point review checklist systematically
+      5. Write review result to data/reviews/{cluster_id}.json
+
+      Review all drafts before deciding.
+
+      Verdict decision:
+      - "publish": publish_count > 0 (at least one article is ready)
+      - "revise": all articles scored below publish threshold but revise is possible
+      - "reject": all articles are fundamentally flawed (rare — use revise unless truly broken)
+
+      Required decision fields: verdict, reasoning, articles_reviewed, publish_count, revise_count
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, reasoning, articles_reviewed, publish_count, revise_count]
+
+  publish-articles:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/publish-articles.sh"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  # ── check-staleness workflow ─────────────────────────────────────────────────
+
+  scan-staleness:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/scan-staleness.sh"]
+      cwd_mode: project_root
+      timeout_secs: 60
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  evaluate-staleness:
+    mode: agent
+    agent: gap-analyzer
+    directive: |
+      Read data/stale-candidates.json for articles flagged as potentially stale.
+      For each candidate:
+      1. Read the published article from kb/articles/{slug}.md
+      2. Read the article's entry in kb/index.json (for created_at, last_updated, tags)
+      3. Read recent tickets from data/ticket-store.json that match this article's topic
+         (filter by tags overlap and category, limit to tickets from last 30 days)
+      4. Determine if the article needs updating:
+         - "needs-update": new resolutions appear in recent tickets not covered in article
+         - "obsolete": the issue described no longer exists or the product has changed entirely
+         - "current": article accurately covers the current resolution paths
+
+      Write results to data/staleness-report.json.
+
+      Decision:
+      - "updates-needed" if any article is needs-update or obsolete
+      - "current" if all flagged articles are actually still accurate
+
+      Required decision fields: verdict, stale_count, reasoning
+    capabilities:
+      mutates_state: true
+      writes_files: true
+    decision_contract:
+      required_fields: [verdict, stale_count, reasoning]
+
+  # ── effectiveness-report workflow ─────────────────────────────────────────────
+
+  compute-deflection:
+    mode: command
+    command:
+      program: bash
+      args: ["-c", "bash scripts/compute-deflection.sh"]
+      cwd_mode: project_root
+      timeout_secs: 120
+    capabilities:
+      mutates_state: true
+      writes_files: true
+
+  generate-effectiveness-report:
+    mode: agent
+    agent: gap-analyzer
+    directive: |
+      Read data/effectiveness/metrics.json for per-article deflection rates.
+      Read data/effectiveness/history.json for historical trend data.
+      Read kb/index.json for article metadata (topic, category, created_at).
+
+      Produce a markdown effectiveness dashboard at output/effectiveness-report.md:
+
+      # KB Effectiveness Report — {current_month}
+
+      ## Overall KB Health
+      - Overall deflection rate (weighted average)
+      - Total articles published
+      - Articles with positive deflection
+      - Estimated tickets deflected this month
+
+      ## Top Performing Articles (highest deflection)
+      Table: Article | Topic | Deflection Rate | Tickets Before | Tickets After
+
+      ## Underperforming Articles (needs rewrite)
+      Table: Article | Topic | Deflection Rate | Issue | Recommended Action
+
+      ## Trends
+      Month-over-month change in overall deflection rate.
+
+      ## Recommendations for Next Cycle
+      - Which topics need new articles (still high ticket volume)
+      - Which articles should be prioritized for rewrite
+      - Any new topic patterns emerging from recent tickets
+
+      Append a monthly snapshot to data/effectiveness/history.json:
+      { month: "YYYY-MM", overall_deflection: N, article_count: N, generated_at: ISO8601 }
+    capabilities:
+      mutates_state: true
+      writes_files: true

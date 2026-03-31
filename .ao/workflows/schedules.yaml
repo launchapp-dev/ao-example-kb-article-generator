@@ -1,0 +1,15 @@
+schedules:
+  - id: weekly-article-gen
+    cron: "0 6 * * 1"
+    workflow_ref: generate-articles
+    enabled: true
+
+  - id: daily-staleness
+    cron: "0 7 * * *"
+    workflow_ref: check-staleness
+    enabled: true
+
+  - id: monthly-effectiveness
+    cron: "0 8 1 * *"
+    workflow_ref: effectiveness-report
+    enabled: true

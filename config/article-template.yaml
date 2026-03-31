@@ -1,0 +1,62 @@
+structure:
+  - section: title
+    required: true
+    format: "# {Topic Name}"
+    notes: "Use user-facing language. Include common search terms if they differ from topic name."
+
+  - section: summary
+    required: true
+    max_words: 100
+    format: "paragraph"
+    notes: "Briefly describe the issue and what this article helps with. Acknowledge user frustration."
+
+  - section: symptoms
+    required: true
+    format: bullet-list
+    notes: "Use exact phrases from ticket subjects — these are what users search for."
+
+  - section: solution
+    required: true
+    format: numbered-steps
+    label: "Step-by-Step Solution"
+    notes: "Primary resolution path. Steps must be specific and actionable. Include exact menu names, button labels, URLs."
+
+  - section: alternative-solutions
+    required: false
+    format: numbered-steps
+    label: "Alternative Solutions"
+    notes: "Other resolutions found in the ticket cluster. Label when each applies."
+
+  - section: common-variations
+    required: false
+    format: subsections
+    label: "Common Variations"
+    notes: "Edge cases and special scenarios. Each variation gets its own H3 subheading."
+
+  - section: faq
+    required: true
+    min_items: 2
+    format: q-and-a
+    label: "Frequently Asked Questions"
+    notes: "Generate from recurring_questions in the cluster data. Q in bold, A in paragraph."
+
+  - section: related-articles
+    required: false
+    format: link-list
+    label: "Related Articles"
+    notes: "Only link to articles in kb/index.json. Format: [Article Title](../articles/{slug}.md)"
+
+  - section: metadata
+    required: true
+    format: yaml-frontmatter
+    fields:
+      - tags
+      - category
+      - source_ticket_count
+      - created_at
+      - last_updated
+      - slug
+
+tone: "professional, clear, empathetic — write for a frustrated user seeking help"
+reading_level: "8th grade — avoid jargon, explain technical terms inline on first use"
+max_article_length_words: 1500

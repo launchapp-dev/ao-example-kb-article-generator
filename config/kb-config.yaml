@@ -1,0 +1,17 @@
+# How many articles to draft per run (top N gaps by severity)
+max_articles_per_run: 5
+
+# Days before an article is considered potentially stale
+staleness_threshold_days: 30
+
+# Minimum ticket count for a cluster to be considered for an article
+min_cluster_size: 5
+
+# Categories to organize articles
+categories:
+  - account-management
+  - billing
+  - technical-issues
+  - getting-started
+  - integrations
+  - security

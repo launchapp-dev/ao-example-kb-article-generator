@@ -1,0 +1,63 @@
+default_workflow_ref: generate-articles
+
+workflows:
+  - id: generate-articles
+    name: "Generate KB Articles"
+    description: "Full pipeline: ingest tickets → cluster by topic → find gaps → draft articles → review → publish"
+    phases:
+      - ingest-tickets
+      - cluster-topics
+      - analyze-gaps:
+          on_verdict:
+            no-gaps:
+              target: null
+          decision_contract:
+            required_fields: [verdict, gap_count, top_topic, reasoning]
+      - draft-articles
+      - review-articles:
+          on_verdict:
+            revise:
+              target: draft-articles
+            reject:
+              target: draft-articles
+          max_rework_attempts: 3
+          decision_contract:
+            required_fields: [verdict, reasoning, articles_reviewed, publish_count, revise_count]
+      - publish-articles
+    post_success:
+      merge:
+        strategy: squash
+        target_branch: main
+        create_pr: true
+        auto_merge: true
+        cleanup_worktree: true
+
+  - id: check-staleness
+    name: "Check KB Article Staleness"
+    description: "Daily scan: detect KB articles that may be outdated based on recent ticket patterns"
+    phases:
+      - scan-staleness
+      - evaluate-staleness:
+          on_verdict:
+            current:
+              target: null
+          decision_contract:
+            required_fields: [verdict, stale_count, reasoning]
+      - draft-articles
+      - review-articles:
+          on_verdict:
+            revise:
+              target: draft-articles
+            reject:
+              target: publish-articles
+          max_rework_attempts: 2
+          decision_contract:
+            required_fields: [verdict, reasoning, articles_reviewed, publish_count, revise_count]
+      - publish-articles
+
+  - id: effectiveness-report
+    name: "KB Effectiveness Report"
+    description: "Monthly: compute ticket deflection rates per article, identify top/bottom performers"
+    phases:
+      - compute-deflection
+      - generate-effectiveness-report
